@@ -1,0 +1,25 @@
+// Modeling > New table. Paste everything below the comment lines.
+// Then: Table tools > Mark as date table (column: Date)
+//       Sort "Month Name" by "Month Number", "Year Month" by "Year Month Sort", "Weekday Name" by "Weekday Number"
+//       File > Options > Current file > Data load > untick "Auto date/time"
+dim_date =
+VAR StartDate = DATE ( 2016, 1, 1 )
+VAR EndDate   = DATE ( 2018, 12, 31 )
+RETURN
+    ADDCOLUMNS (
+        CALENDAR ( StartDate, EndDate ),
+        "Year", YEAR ( [Date] ),
+        "Quarter", "Q" & QUARTER ( [Date] ),
+        "Year Quarter", YEAR ( [Date] ) & " Q" & QUARTER ( [Date] ),
+        "Month Number", MONTH ( [Date] ),
+        "Month Name", FORMAT ( [Date], "MMM" ),
+        "Year Month", FORMAT ( [Date], "YYYY-MM" ),
+        "Year Month Sort", YEAR ( [Date] ) * 100 + MONTH ( [Date] ),
+        "Month Start", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 ),
+        "Week Start", [Date] - WEEKDAY ( [Date], 2 ) + 1,
+        "Weekday Number", WEEKDAY ( [Date], 2 ),
+        "Weekday Name", FORMAT ( [Date], "ddd" ),
+        "Is Weekend", WEEKDAY ( [Date], 2 ) > 5,
+        "Day of Month", DAY ( [Date] ),
+        "Is Analysis Window", [Date] >= DATE ( 2017, 1, 1 ) && [Date] <= DATE ( 2018, 8, 31 )
+    )

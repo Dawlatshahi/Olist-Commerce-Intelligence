@@ -1,0 +1,4 @@
+// Modeling > New table. Used as the columns of the cohort retention matrix.
+// Relationship: dim_month_offset[Month Offset] (1) -> fact_orders[months_since_first] (*), single direction.
+dim_month_offset =
+SELECTCOLUMNS ( GENERATESERIES ( 0, 24, 1 ), "Month Offset", [Value] )

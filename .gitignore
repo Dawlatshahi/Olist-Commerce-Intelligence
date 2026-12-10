@@ -1,0 +1,17 @@
+# Raw data (re-download from Kaggle, see Data/Raw/README.md)
+Data/Raw/*.csv
+Data/Raw/*.zip
+# Binary report file: the PBIP folders are the source of truth
+*.pbix
+# Power BI local / cache files inside PBIP
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+# Python
+__pycache__/
+.venv/
+.ipynb_checkpoints/
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

@@ -1,0 +1,25 @@
+// =====================================================================================
+// ROW-LEVEL SECURITY (Modeling > Manage roles)
+// =====================================================================================
+// 1) STATIC role - a regional manager who only sees sellers in the Southeast
+//    Role name: Region Southeast    Table: dim_seller    DAX filter:
+[region] = "Southeast"
+
+// 2) DYNAMIC role - one role for everyone, filtered by the signed-in user's email
+//    a) Create a table security_user_region (Enter data):
+//         email                         | region
+//         manager.se@yourdomain.com     | Southeast
+//         manager.s@yourdomain.com      | South
+//    b) Do NOT relate it to anything (keeps it simple and avoids bidirectional filters).
+//    c) Role name: Dynamic Region    Table: dim_seller    DAX filter:
+[region]
+    IN CALCULATETABLE (
+        VALUES ( security_user_region[region] ),
+        security_user_region[email] = USERPRINCIPALNAME ()
+    )
+//    d) Hide security_user_region in report view.
+//
+// TEST: Modeling > View as > pick the role (and "Other user" with an email for the dynamic one).
+// Note: dim_seller filters fact_order_items only, so seller-based RLS restricts item measures
+// (GMV, items, seller KPIs). Order-level measures on fact_orders are not restricted by it.
+// Document this limitation in the README; in a real company you would design RLS together with the model.

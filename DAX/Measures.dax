@@ -1,0 +1,281 @@
+// =====================================================================================
+// OLIST COMMERCE INTELLIGENCE - DAX MEASURE LIBRARY
+// =====================================================================================
+// HOW TO LOAD ALL MEASURES AT ONCE
+// 1. Home > Enter data > name the table "_Measures", one column "x", Load.
+// 2. Open DAX query view (left bar, 4th icon). New query. Paste this whole file.
+// 3. Click "Update model: Add N new measures" above the DEFINE line (CodeLens), or run (F5) first
+//    to check there are no errors.
+// 4. Hide column _Measures[x]. The table moves to the top of the field list.
+// 5. Model view: select the measures of each block (Ctrl+click) and set Display folder
+//    (the folder is written in each block header) and format strings.
+//
+// CONVENTIONS
+// - "Delivered" revenue = order_status delivered AND a delivery date exists.
+// - Customers are counted on customer_unique_id, never customer_id.
+// - Measures on fact_order_items respond to product AND seller filters; measures on
+//   fact_orders do not (orders have no product). That is why AOV uses item-based order counts.
+// =====================================================================================
+
+DEFINE
+
+// ---------- 01 Sales  (display folder: 01 Sales) ----------
+MEASURE _Measures[GMV] =
+    CALCULATE (
+        SUM ( fact_order_items[line_gmv] ),
+        fact_order_items[is_delivered] = TRUE ()
+    )
+MEASURE _Measures[Product Revenue] =
+    CALCULATE ( SUM ( fact_order_items[price] ), fact_order_items[is_delivered] = TRUE () )
+MEASURE _Measures[Freight Revenue] =
+    CALCULATE ( SUM ( fact_order_items[freight_value] ), fact_order_items[is_delivered] = TRUE () )
+MEASURE _Measures[Freight % of GMV] =
+    DIVIDE ( [Freight Revenue], [GMV] )
+MEASURE _Measures[Total Orders] =
+    COUNTROWS ( fact_orders )
+MEASURE _Measures[Delivered Orders] =
+    CALCULATE ( COUNTROWS ( fact_orders ), fact_orders[is_delivered] = TRUE () )
+MEASURE _Measures[Delivered Orders (Items)] =
+    CALCULATE ( DISTINCTCOUNT ( fact_order_items[order_id] ), fact_order_items[is_delivered] = TRUE () )
+MEASURE _Measures[Cancelled Orders] =
+    CALCULATE ( COUNTROWS ( fact_orders ), dim_order_status[status_group] = "Cancelled" )
+MEASURE _Measures[Cancellation Rate] =
+    DIVIDE ( [Cancelled Orders], [Total Orders] )
+MEASURE _Measures[AOV] =
+    DIVIDE ( [GMV], [Delivered Orders (Items)] )
+MEASURE _Measures[Items Sold] =
+    CALCULATE ( COUNTROWS ( fact_order_items ), fact_order_items[is_delivered] = TRUE () )
+MEASURE _Measures[Items per Order] =
+    DIVIDE ( [Items Sold], [Delivered Orders (Items)] )
+MEASURE _Measures[Avg Item Price] =
+    DIVIDE ( [Product Revenue], [Items Sold] )
+MEASURE _Measures[Payment Value] =
+    SUM ( fact_payments[payment_value] )
+MEASURE _Measures[Avg Installments] =
+    AVERAGE ( fact_payments[payment_installments] )
+MEASURE _Measures[Credit Card Share] =
+    DIVIDE (
+        CALCULATE ( [Payment Value], dim_payment_type[payment_type] = "credit_card" ),
+        [Payment Value]
+    )
+MEASURE _Measures[Payment vs GMV Gap] =
+    // Interest on installments and vouchers make payments differ from item totals
+    CALCULATE ( SUM ( fact_orders[payment_total] ), fact_orders[is_delivered] = TRUE () )
+        - CALCULATE ( SUM ( fact_orders[order_gmv] ), fact_orders[is_delivered] = TRUE () )
+
+// ---------- 02 Time Intelligence  (display folder: 02 Time Intelligence) ----------
+MEASURE _Measures[GMV PM] =
+    CALCULATE ( [GMV], DATEADD ( dim_date[Date], -1, MONTH ) )
+MEASURE _Measures[GMV MoM %] =
+    DIVIDE ( [GMV] - [GMV PM], [GMV PM] )
+MEASURE _Measures[GMV PY] =
+    CALCULATE ( [GMV], SAMEPERIODLASTYEAR ( dim_date[Date] ) )
+MEASURE _Measures[GMV YoY %] =
+    DIVIDE ( [GMV] - [GMV PY], [GMV PY] )
+MEASURE _Measures[GMV YTD] =
+    TOTALYTD ( [GMV], dim_date[Date] )
+MEASURE _Measures[GMV PY YTD] =
+    CALCULATE ( [GMV YTD], SAMEPERIODLASTYEAR ( dim_date[Date] ) )
+MEASURE _Measures[GMV YTD YoY %] =
+    DIVIDE ( [GMV YTD] - [GMV PY YTD], [GMV PY YTD] )
+MEASURE _Measures[GMV Rolling 3M] =
+    CALCULATE ( [GMV], DATESINPERIOD ( dim_date[Date], MAX ( dim_date[Date] ), -3, MONTH ) )
+MEASURE _Measures[GMV Running Total] =
+    CALCULATE (
+        [GMV],
+        FILTER ( ALLSELECTED ( dim_date[Date] ), dim_date[Date] <= MAX ( dim_date[Date] ) )
+    )
+MEASURE _Measures[Orders PM] =
+    CALCULATE ( [Delivered Orders], DATEADD ( dim_date[Date], -1, MONTH ) )
+MEASURE _Measures[Orders MoM %] =
+    DIVIDE ( [Delivered Orders] - [Orders PM], [Orders PM] )
+MEASURE _Measures[Orders PY] =
+    CALCULATE ( [Delivered Orders], SAMEPERIODLASTYEAR ( dim_date[Date] ) )
+MEASURE _Measures[Orders YoY %] =
+    DIVIDE ( [Delivered Orders] - [Orders PY], [Orders PY] )
+MEASURE _Measures[AOV PM] =
+    CALCULATE ( [AOV], DATEADD ( dim_date[Date], -1, MONTH ) )
+MEASURE _Measures[AOV MoM %] =
+    DIVIDE ( [AOV] - [AOV PM], [AOV PM] )
+
+// ---------- 03 Customers  (display folder: 03 Customers) ----------
+MEASURE _Measures[Customers] =
+    DISTINCTCOUNT ( fact_orders[customer_unique_id] )
+MEASURE _Measures[Buying Customers (Items)] =
+    CALCULATE ( DISTINCTCOUNT ( fact_order_items[customer_unique_id] ), fact_order_items[is_delivered] = TRUE () )
+MEASURE _Measures[New Customers] =
+    // customers whose first-ever order falls in the selected dates
+    CALCULATE (
+        COUNTROWS ( dim_customer ),
+        TREATAS ( VALUES ( dim_date[Date] ), dim_customer[first_order_date] )
+    )
+MEASURE _Measures[Returning Customers] =
+    [Customers] - [New Customers]
+MEASURE _Measures[New Customer %] =
+    DIVIDE ( [New Customers], [Customers] )
+MEASURE _Measures[Repeat Customers] =
+    // customers with 2+ orders inside the selected period
+    COUNTROWS (
+        FILTER (
+            VALUES ( fact_orders[customer_unique_id] ),
+            CALCULATE ( COUNTROWS ( fact_orders ) ) > 1
+        )
+    )
+MEASURE _Measures[Repeat Customer Rate] =
+    DIVIDE ( [Repeat Customers], [Customers] )
+MEASURE _Measures[Repeat Customer Rate (All Time)] =
+    DIVIDE (
+        CALCULATE ( COUNTROWS ( dim_customer ), dim_customer[customer_type] = "Repeat" ),
+        COUNTROWS ( dim_customer )
+    )
+MEASURE _Measures[GMV per Customer] =
+    DIVIDE ( [GMV], [Buying Customers (Items)] )
+MEASURE _Measures[Customer Count] =
+    COUNTROWS ( dim_customer )
+MEASURE _Measures[Avg Recency Days] =
+    AVERAGE ( dim_customer[recency_days] )
+MEASURE _Measures[Avg Monetary] =
+    AVERAGE ( dim_customer[monetary] )
+MEASURE _Measures[Segment GMV Share] =
+    DIVIDE ( SUM ( dim_customer[monetary] ), CALCULATE ( SUM ( dim_customer[monetary] ), REMOVEFILTERS ( dim_customer[rfm_segment] ) ) )
+MEASURE _Measures[Cohort Size] =
+    // put dim_customer[cohort_month] on rows and dim_month_offset[Month Offset] on columns
+    CALCULATE ( COUNTROWS ( dim_customer ), REMOVEFILTERS ( dim_month_offset ), REMOVEFILTERS ( dim_date ) )
+MEASURE _Measures[Cohort Active Customers] =
+    CALCULATE ( DISTINCTCOUNT ( fact_orders[customer_unique_id] ), REMOVEFILTERS ( dim_date ) )
+MEASURE _Measures[Cohort Retention %] =
+    VAR Offset = SELECTEDVALUE ( dim_month_offset[Month Offset] )
+    RETURN
+        IF ( Offset > 0, DIVIDE ( [Cohort Active Customers], [Cohort Size] ) )
+
+// ---------- 04 Delivery  (display folder: 04 Delivery) ----------
+MEASURE _Measures[Delivery Base Orders] =
+    // delivered orders with valid dates; the denominator of every delivery KPI
+    CALCULATE (
+        COUNTROWS ( fact_orders ),
+        fact_orders[is_delivered] = TRUE (),
+        fact_orders[dq_date_issue] = FALSE ()
+    )
+MEASURE _Measures[Late Orders] =
+    CALCULATE ( [Delivery Base Orders], fact_orders[is_late] = TRUE () )
+MEASURE _Measures[On-Time Orders] =
+    [Delivery Base Orders] - [Late Orders]
+MEASURE _Measures[On-Time Delivery %] =
+    DIVIDE ( [On-Time Orders], [Delivery Base Orders] )
+MEASURE _Measures[Late Delivery %] =
+    DIVIDE ( [Late Orders], [Delivery Base Orders] )
+MEASURE _Measures[Avg Delivery Days] =
+    CALCULATE ( AVERAGE ( fact_orders[delivery_days] ), fact_orders[dq_date_issue] = FALSE () )
+MEASURE _Measures[Median Delivery Days] =
+    CALCULATE ( MEDIAN ( fact_orders[delivery_days] ), fact_orders[dq_date_issue] = FALSE () )
+MEASURE _Measures[Avg Estimated Days] =
+    CALCULATE ( AVERAGE ( fact_orders[estimated_days] ), fact_orders[is_delivered] = TRUE () )
+MEASURE _Measures[Avg Days vs Estimate] =
+    // negative = delivered earlier than promised
+    CALCULATE ( AVERAGE ( fact_orders[late_days] ), fact_orders[dq_date_issue] = FALSE () )
+MEASURE _Measures[Avg Days Late (Late Orders)] =
+    CALCULATE ( AVERAGE ( fact_orders[late_days] ), fact_orders[is_late] = TRUE (), fact_orders[dq_date_issue] = FALSE () )
+MEASURE _Measures[Avg Approval Hours] =
+    AVERAGE ( fact_orders[approval_hours] )
+MEASURE _Measures[Avg Days to Carrier] =
+    CALCULATE ( AVERAGE ( fact_orders[to_carrier_days] ), fact_orders[dq_date_issue] = FALSE () )
+MEASURE _Measures[Avg Last-Mile Days] =
+    CALCULATE ( AVERAGE ( fact_orders[last_mile_days] ), fact_orders[dq_date_issue] = FALSE () )
+MEASURE _Measures[Orders Delivered (by Delivery Date)] =
+    CALCULATE ( [Delivery Base Orders], USERELATIONSHIP ( fact_orders[delivered_date], dim_date[Date] ) )
+MEASURE _Measures[Freight per kg] =
+    DIVIDE (
+        [Freight Revenue],
+        CALCULATE ( SUMX ( fact_order_items, RELATED ( dim_product[weight_kg] ) ), fact_order_items[is_delivered] = TRUE () )
+    )
+MEASURE _Measures[Late Delivery % (Items)] =
+    // responds to seller / product filters
+    DIVIDE (
+        CALCULATE ( DISTINCTCOUNT ( fact_order_items[order_id] ), fact_order_items[is_late] = TRUE (), fact_order_items[dq_date_issue] = FALSE () ),
+        CALCULATE ( DISTINCTCOUNT ( fact_order_items[order_id] ), fact_order_items[is_delivered] = TRUE (), fact_order_items[dq_date_issue] = FALSE () )
+    )
+MEASURE _Measures[Avg Delivery Days (Items)] =
+    CALCULATE ( AVERAGEX ( VALUES ( fact_order_items[order_id] ), CALCULATE ( MAX ( fact_order_items[delivery_days] ) ) ), fact_order_items[dq_date_issue] = FALSE () )
+
+// ---------- 05 Sellers  (display folder: 05 Sellers) ----------
+MEASURE _Measures[Active Sellers] =
+    CALCULATE ( DISTINCTCOUNT ( fact_order_items[seller_id] ), fact_order_items[is_delivered] = TRUE () )
+MEASURE _Measures[GMV per Seller] =
+    DIVIDE ( [GMV], [Active Sellers] )
+MEASURE _Measures[Seller GMV Rank] =
+    IF (
+        HASONEVALUE ( dim_seller[seller_id] ),
+        RANKX ( ALLSELECTED ( dim_seller[seller_id] ), [GMV], , DESC, DENSE )
+    )
+MEASURE _Measures[Seller Cumulative GMV %] =
+    // Pareto line: sort sellers by GMV descending on the x-axis
+    VAR CurrentGMV = [GMV]
+    VAR SellerTable = ADDCOLUMNS ( ALLSELECTED ( dim_seller[seller_id] ), "@gmv", [GMV] )
+    VAR Cumulative = SUMX ( FILTER ( SellerTable, [@gmv] >= CurrentGMV ), [@gmv] )
+    RETURN
+        IF ( NOT ISBLANK ( CurrentGMV ), DIVIDE ( Cumulative, SUMX ( SellerTable, [@gmv] ) ) )
+MEASURE _Measures[Top 20% Sellers GMV Share] =
+    VAR SellerTable = FILTER ( ADDCOLUMNS ( ALLSELECTED ( dim_seller[seller_id] ), "@gmv", [GMV] ), [@gmv] > 0 )
+    VAR TopCount = ROUNDUP ( COUNTROWS ( SellerTable ) * 0.2, 0 )
+    VAR TopGMV = SUMX ( TOPN ( TopCount, SellerTable, [@gmv], DESC ), [@gmv] )
+    RETURN
+        DIVIDE ( TopGMV, SUMX ( SellerTable, [@gmv] ) )
+MEASURE _Measures[Seller Avg Review Score] =
+    // item-weighted: each item carries its order's review
+    CALCULATE ( AVERAGE ( fact_order_items[review_score] ), fact_order_items[is_delivered] = TRUE () )
+MEASURE _Measures[Seller Health Flag] =
+    // used for conditional formatting in the seller table
+    SWITCH (
+        TRUE (),
+        [Late Delivery % (Items)] > 0.15 || [Seller Avg Review Score] < 3.5, "At risk",
+        [Late Delivery % (Items)] > 0.08 || [Seller Avg Review Score] < 4.0, "Watch",
+        "Healthy"
+    )
+
+// ---------- 06 Reviews  (display folder: 06 Reviews) ----------
+MEASURE _Measures[Reviews] =
+    COUNTROWS ( fact_reviews )
+MEASURE _Measures[Avg Review Score] =
+    AVERAGE ( fact_reviews[review_score] )
+MEASURE _Measures[Positive Review %] =
+    DIVIDE ( CALCULATE ( [Reviews], fact_reviews[review_score] >= 4 ), [Reviews] )
+MEASURE _Measures[Negative Review %] =
+    DIVIDE ( CALCULATE ( [Reviews], fact_reviews[review_score] <= 2 ), [Reviews] )
+MEASURE _Measures[5-Star %] =
+    DIVIDE ( CALCULATE ( [Reviews], fact_reviews[review_score] = 5 ), [Reviews] )
+MEASURE _Measures[NPS Proxy] =
+    // % 5-star minus % 1-3 star, x100. A proxy: Olist has no real NPS survey.
+    ( [5-Star %] - DIVIDE ( CALCULATE ( [Reviews], fact_reviews[review_score] <= 3 ), [Reviews] ) ) * 100
+MEASURE _Measures[Comment Rate] =
+    DIVIDE ( CALCULATE ( [Reviews], fact_reviews[has_comment] = TRUE () ), [Reviews] )
+MEASURE _Measures[Avg Response Hours] =
+    AVERAGE ( fact_reviews[response_hours] )
+MEASURE _Measures[Avg Review Score (Late)] =
+    CALCULATE ( [Avg Review Score], fact_reviews[is_late] = TRUE () )
+MEASURE _Measures[Avg Review Score (On Time)] =
+    CALCULATE ( [Avg Review Score], fact_reviews[is_late] = FALSE () )
+MEASURE _Measures[Late Delivery Score Penalty] =
+    [Avg Review Score (On Time)] - [Avg Review Score (Late)]
+
+// ---------- 07 UX and Formatting  (display folder: 07 UX) ----------
+MEASURE _Measures[Selected Period] =
+    FORMAT ( MIN ( dim_date[Date] ), "MMM YYYY" ) & " - " & FORMAT ( MAX ( dim_date[Date] ), "MMM YYYY" )
+MEASURE _Measures[GMV MoM Label] =
+    VAR v = [GMV MoM %]
+    RETURN
+        IF ( ISBLANK ( v ), "No prior month", IF ( v >= 0, "▲ ", "▼ " ) & FORMAT ( ABS ( v ), "0.0%" ) & " vs prior month" )
+MEASURE _Measures[GMV YoY Label] =
+    VAR v = [GMV YoY %]
+    RETURN
+        IF ( ISBLANK ( v ), "No prior year", IF ( v >= 0, "▲ ", "▼ " ) & FORMAT ( ABS ( v ), "0.0%" ) & " vs prior year" )
+MEASURE _Measures[Trend Color GMV MoM] =
+    IF ( [GMV MoM %] >= 0, "#1B7F5B", "#C8453A" )
+MEASURE _Measures[On-Time Color] =
+    SWITCH ( TRUE (), [On-Time Delivery %] >= 0.92, "#1B7F5B", [On-Time Delivery %] >= 0.85, "#E3A33B", "#C8453A" )
+MEASURE _Measures[Title Sales by Category] =
+    "GMV by category" & IF ( ISFILTERED ( dim_customer[state] ), " - customers in " & CONCATENATEX ( VALUES ( dim_customer[state] ), dim_customer[state], ", " ), "" )
+MEASURE _Measures[Drillthrough Title Seller] =
+    IF ( HASONEVALUE ( dim_seller[seller_id] ), SELECTEDVALUE ( dim_seller[seller_label] ) & " - " & SELECTEDVALUE ( dim_seller[city] ) & ", " & SELECTEDVALUE ( dim_seller[state] ), "Select one seller" )
+
+EVALUATE
+    { ( [GMV], [Delivered Orders], [AOV], [On-Time Delivery %], [Avg Review Score] ) }
