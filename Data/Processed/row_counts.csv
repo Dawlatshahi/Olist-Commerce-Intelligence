@@ -1,0 +1,69 @@
+step,rows,expected,match,note
+raw.customers,99441,99441,OK,
+raw.geolocation,1000163,1000163,OK,
+raw.order_items,112650,112650,OK,
+raw.payments,103886,103886,OK,
+raw.reviews,99224,99224,OK,
+raw.orders,99441,99441,OK,
+raw.products,32951,32951,OK,
+raw.sellers,3095,3095,OK,
+raw.translation,71,71,OK,
+stg_orders,99441,,,
+dq: empty order_approved_at,160,,,
+dq: empty order_delivered_carrier_date,1783,,,
+dq: empty order_delivered_customer_date,2965,,,
+stg_order_items,112650,,,
+stg_payments,103886,,,
+stg_reviews,99224,,,
+stg_customers,99441,,,
+dq: distinct customer_unique_id,96096,,,real customers
+stg_sellers,3095,,,
+dq: empty product_category_name,610,,,-> missing
+stg_products,32951,,,
+stg_category_translation,73,73,OK,
+dq: raw points outside the Brazil box,42,,,before dedupe
+dq: geolocation exact duplicate rows,261831,,,removed
+stg_geolocation.after_exact_dedupe,738332,738332,OK,
+dq: points outside the Brazil box,33,,,removed (after dedupe)
+stg_geolocation.after_brazil_box,738299,738299,OK,
+"dq: distinct geo city names, raw",8006,,,
+"dq: distinct geo city names, cleaned",5962,,,
+geo_by_zip,19010,19010,OK,
+state_lookup,27,27,OK,
+items_by_order,98666,98666,OK,
+payments_by_order,99440,99440,OK,
+dq: orders with 2+ reviews,547,,,keep the latest
+dq: extra review rows dropped,551,,,
+reviews_latest,98673,98673,OK,
+dq: approved before purchase,0,,,
+dq: delivered before carrier pickup,23,,,
+dq: delivered before purchase,0,,,
+"dq: status delivered, no delivery date",8,,,
+dq: dq_date_issue = True,31,,,
+dq: orders with no items,775,,,"kept, has_items = False"
+"dq:   no items, status unavailable",603,,,
+"dq:   no items, status canceled",164,,,
+"dq:   no items, status created",5,,,
+"dq:   no items, status invoiced",2,,,
+"dq:   no items, status shipped",1,,,
+dq: orders with no payment,1,,,
+fact_orders,99441,99441,OK,
+fact_order_items,112650,112650,OK,
+dq: payments with installments < 1,2,,,set to 1
+dq: payments with type not_defined,3,,,kept
+dq: payments with value 0,9,,,kept
+fact_payments,103886,103886,OK,
+fact_reviews,98673,98673,OK,
+dq: customer city names raw -> cleaned,4118,,,"-> 4,118"
+dq: customer zip prefixes not in geo_by_zip,157,,,lat/lng left blank
+dq: customers with no delivered order,2746,,,rfm_segment = No Delivered Orders
+dim_customer,96096,96096,OK,
+dq: seller city names raw -> cleaned,611,,,-> 606
+dq: seller zip prefixes not in geo_by_zip,7,,,lat/lng left blank
+dim_seller,3095,3095,OK,
+dq: products with no category translation,0,,,
+dim_product,32951,32951,OK,
+dim_order_status,8,8,OK,
+dim_payment_type,5,5,OK,
+dim_date,1096,1096,OK,
+dim_month_offset,25,25,OK,

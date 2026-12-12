@@ -42,12 +42,13 @@ prefixes; customer_unique_id used as the true customer key; one review per order
 
 ## Tools and techniques
 Power BI Desktop (PBIP/TMDL/PBIR) · Power Query (M) · DAX (time intelligence, RFM, cohorts, Pareto, USERELATIONSHIP)
-· Row-level security · Performance Analyzer · Python (pandas) for data profiling · Git + VS Code.
+· Row-level security · Performance Analyzer · Python (pandas) for data cleaning and profiling · Git + VS Code.
 
 ## Repository structure
 ```
 Data/            Raw (git-ignored CSVs), Processed, Reference
 Data_Quality/    dq_checks.py, dq_checks.sql, DQ_Report.md
+Pipeline/        olist_pipeline.py + .ipynb: Python cleaning, raw CSVs -> typed Parquet for Power BI
 DAX/             Measures.dax, dim_date.dax, RLS.dax
 PowerBI/         Olist_Commerce_Intelligence.pbip + .SemanticModel/ + .Report/, PowerQuery/*.pq, Theme/
 Documentation/   requirements, data dictionary, model, design spec, insights
@@ -56,8 +57,9 @@ Screenshots/     page images and demo GIF
 
 ## How to run
 1. Download the dataset from [Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) into `Data/Raw/`.
-2. Open `PowerBI/Olist_Commerce_Intelligence.pbip` in Power BI Desktop.
-3. Transform data > Manage parameters > set `DataFolder` to your `Data/Raw/` path > Refresh.
+2. Run the cleaning pipeline: open `Pipeline/olist_pipeline.ipynb` and Run All, or `python Pipeline/olist_pipeline.py`.
+   It writes typed tables to `Data/Processed/parquet/` (see [Pipeline/README.md](Pipeline/README.md)).
+3. Open the Power BI file and press Refresh. It loads the Parquet files; all cleaning happens in Python.
 
 ## Related project
 Big Data pipeline on the same dataset: [link]. Shared KPI definitions and data quality rules; numbers reconcile.

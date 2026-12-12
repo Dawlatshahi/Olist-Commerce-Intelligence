@@ -1,0 +1,116 @@
+Olist pipeline  raw=Data/Raw  out=Data/Processed
+
+[1] Raw files
+  raw.customers                                  99,441  expected 99,441 -> OK
+  raw.geolocation                             1,000,163  expected 1,000,163 -> OK
+  raw.order_items                               112,650  expected 112,650 -> OK
+  raw.payments                                  103,886  expected 103,886 -> OK
+  raw.reviews                                    99,224  expected 99,224 -> OK
+  raw.orders                                     99,441  expected 99,441 -> OK
+  raw.products                                   32,951  expected 32,951 -> OK
+  raw.sellers                                     3,095  expected 3,095 -> OK
+  raw.translation                                    71  expected 71 -> OK
+
+[2] Staging (types set here, once)
+  stg_orders                                     99,441
+    - empty order_approved_at                         160
+    - empty order_delivered_carrier_date            1,783
+    - empty order_delivered_customer_date           2,965
+  stg_order_items                               112,650
+  stg_payments                                  103,886
+  stg_reviews                                    99,224
+  stg_customers                                  99,441
+    - distinct customer_unique_id                  96,096  real customers
+  stg_sellers                                     3,095
+    - empty product_category_name                     610  -> missing
+  stg_products                                   32,951
+  stg_category_translation                           73  expected 73 -> OK
+    - raw points outside the Brazil box                42  before dedupe
+    - geolocation exact duplicate rows            261,831  removed
+  stg_geolocation.after_exact_dedupe            738,332  expected 738,332 -> OK
+
+[3] Geography
+    - points outside the Brazil box                    33  removed (after dedupe)
+  stg_geolocation.after_brazil_box              738,299  expected 738,299 -> OK
+    - distinct geo city names, raw                  8,006
+    - distinct geo city names, cleaned              5,962
+  geo_by_zip                                     19,010  expected 19,010 -> OK
+  state_lookup                                       27  expected 27 -> OK
+
+[4] Order-level aggregates
+  items_by_order                                 98,666  expected 98,666 -> OK
+  payments_by_order                              99,440  expected 99,440 -> OK
+    - orders with 2+ reviews                          547  keep the latest
+    - extra review rows dropped                       551
+  reviews_latest                                 98,673  expected 98,673 -> OK
+
+[5] Facts
+    - approved before purchase                          0
+    - delivered before carrier pickup                  23
+    - delivered before purchase                         0
+    - status delivered, no delivery date                8
+    - dq_date_issue = True                             31
+    - orders with no items                            775  kept, has_items = False
+    -   no items, status unavailable                  603
+    -   no items, status canceled                     164
+    -   no items, status created                        5
+    -   no items, status invoiced                       2
+    -   no items, status shipped                        1
+    - orders with no payment                            1
+  fact_orders                                    99,441  expected 99,441 -> OK
+  fact_order_items                              112,650  expected 112,650 -> OK
+    - payments with installments < 1                    2  set to 1
+    - payments with type not_defined                    3  kept
+    - payments with value 0                             9  kept
+  fact_payments                                 103,886  expected 103,886 -> OK
+  fact_reviews                                   98,673  expected 98,673 -> OK
+
+[6] Dimensions
+    - customer city names raw -> cleaned            4,118  -> 4,118
+    - customer zip prefixes not in geo_by_zip         157  lat/lng left blank
+    - customers with no delivered order             2,746  rfm_segment = No Delivered Orders
+  dim_customer                                   96,096  expected 96,096 -> OK
+    - seller city names raw -> cleaned                611  -> 606
+    - seller zip prefixes not in geo_by_zip             7  lat/lng left blank
+  dim_seller                                      3,095  expected 3,095 -> OK
+    - products with no category translation             0
+  dim_product                                    32,951  expected 32,951 -> OK
+  dim_order_status                                    8  expected 8 -> OK
+  dim_payment_type                                    5  expected 5 -> OK
+  dim_date                                        1,096  expected 1,096 -> OK
+  dim_month_offset                                   25  expected 25 -> OK
+
+[7] Checks
+  OK   fact_orders.order_id is unique
+  OK   fact_order_items.order_line_id is unique
+  OK   fact_reviews.order_id is unique
+  OK   dim_customer.customer_unique_id is unique
+  OK   dim_seller.seller_id is unique
+  OK   dim_product.product_id is unique
+  OK   dim_date.Date is unique
+  OK   geo_by_zip.zip_prefix is unique
+  OK   every fact_orders customer is in dim_customer
+  OK   every fact_order_items product is in dim_product
+  OK   every fact_order_items seller is in dim_seller
+  OK   fact_orders.purchase_date inside dim_date
+  OK   fact_orders.delivered_date inside dim_date
+  OK   fact_orders.estimated_date inside dim_date
+  OK   installments >= 1
+  OK   every column has a fixed type
+
+[8] Writing outputs
+  fact_orders             99,441 rows   28 columns
+  fact_order_items       112,650 rows   18 columns
+  fact_payments          103,886 rows    9 columns
+  fact_reviews            98,673 rows   14 columns
+  dim_customer            96,096 rows   21 columns
+  dim_seller               3,095 rows    9 columns
+  dim_product             32,951 rows   11 columns
+  dim_order_status             8 rows    4 columns
+  dim_payment_type             5 rows    3 columns
+  dim_date                 1,096 rows   15 columns
+  dim_month_offset            25 rows    1 columns
+  state_lookup                27 rows    3 columns
+  geo_by_zip              19,010 rows    6 columns
+
+Done in 9 s. Row counts different from the handoff: 0. Failed checks: 0.
