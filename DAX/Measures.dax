@@ -216,8 +216,8 @@ MEASURE _Measures[Seller Cumulative GMV %] =
         IF ( NOT ISBLANK ( CurrentGMV ), DIVIDE ( Cumulative, SUMX ( SellerTable, [@gmv] ) ) )
 MEASURE _Measures[Top 20% Sellers GMV Share] =
     VAR SellerTable = FILTER ( ADDCOLUMNS ( ALLSELECTED ( dim_seller[seller_id] ), "@gmv", [GMV] ), [@gmv] > 0 )
-    VAR TopCount = ROUNDUP ( COUNTROWS ( SellerTable ) * 0.2, 0 )
-    VAR TopGMV = SUMX ( TOPN ( TopCount, SellerTable, [@gmv], DESC ), [@gmv] )
+    VAR SellerN = ROUNDUP ( COUNTROWS ( SellerTable ) * 0.2, 0 )
+    VAR TopGMV = SUMX ( TOPN ( SellerN, SellerTable, [@gmv], DESC ), [@gmv] )
     RETURN
         DIVIDE ( TopGMV, SUMX ( SellerTable, [@gmv] ) )
 MEASURE _Measures[Seller Avg Review Score] =
@@ -278,4 +278,10 @@ MEASURE _Measures[Drillthrough Title Seller] =
     IF ( HASONEVALUE ( dim_seller[seller_id] ), SELECTEDVALUE ( dim_seller[seller_label] ) & " - " & SELECTEDVALUE ( dim_seller[city] ) & ", " & SELECTEDVALUE ( dim_seller[state] ), "Select one seller" )
 
 EVALUATE
-    { ( [GMV], [Delivered Orders], [AOV], [On-Time Delivery %], [Avg Review Score] ) }
+    ROW (
+        "GMV", [GMV],
+        "Delivered Orders", [Delivered Orders],
+        "AOV", [AOV],
+        "On-Time Delivery %", [On-Time Delivery %],
+        "Avg Review Score", [Avg Review Score]
+    )
