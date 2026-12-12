@@ -15,3 +15,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 ~$*
+# Pipeline outputs (re-create with the notebook); the logs are kept
+Data/Processed/parquet/
+Data/Processed/csv/
